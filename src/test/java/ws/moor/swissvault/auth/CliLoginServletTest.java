@@ -182,8 +182,12 @@ public class CliLoginServletTest {
     assertThat(respGet.getBody()).contains("&lt;script&gt;alert(1)&lt;/script&gt;&amp;&quot;&#39;");
 
     FakeHttpServletResponse respPost = new FakeHttpServletResponse();
-    servlet.doPost(new FakeHttpServletRequest().withHeader("Sec-Fetch-Site", "same-origin").asRequest(), respPost.asResponse());
+    // Exclude double quote from the POST case since AuthCookieFactory rejects non-cookie-octet characters.
+    UserId cookieSafeXssUser = UserId.fromString("user<script>alert(1)</script>&'");
+    CliLoginServlet postServlet = new CliLoginServlet(
+        authHelper, stateHelper, cookieFactory, Providers.of(Optional.of(cookieSafeXssUser)), fixedClock);
+    postServlet.doPost(new FakeHttpServletRequest().withHeader("Sec-Fetch-Site", "same-origin").asRequest(), respPost.asResponse());
     assertThat(respPost.getBody()).doesNotContain("<script>");
-    assertThat(respPost.getBody()).contains("&lt;script&gt;alert(1)&lt;/script&gt;&amp;&quot;&#39;");
+    assertThat(respPost.getBody()).contains("&lt;script&gt;alert(1)&lt;/script&gt;&amp;&#39;");
   }
 }
