@@ -14,6 +14,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 
 import static com.google.common.truth.Truth.assertThat;
+import static org.junit.Assert.assertThrows;
 
 public class AuthCookieFactoryTest {
 
@@ -207,6 +208,17 @@ public class AuthCookieFactoryTest {
     };
     for (String badInput : badInputs) {
       HttpServletRequest req = createFakeRequest(new Cookie("auth", badInput));
+      assertThat(factoryInsecure.extractUserId(req)).isNull();
+    }
+  }
+
+  @Test
+  public void testInvalidUserIdCharactersRejected() {
+    String[] invalidUserIds = {"", "a:b", "a;b", "a b", "a,b", "a\"b", "a\\b", "a\nb", "caf\u00e9"};
+    for (String invalid : invalidUserIds) {
+      assertThrows(IllegalArgumentException.class,
+          () -> factoryInsecure.createTokenValue(UserId.fromString(invalid)));
+      HttpServletRequest req = createFakeRequest(new Cookie("auth", invalid + ":123:c2ln"));
       assertThat(factoryInsecure.extractUserId(req)).isNull();
     }
   }

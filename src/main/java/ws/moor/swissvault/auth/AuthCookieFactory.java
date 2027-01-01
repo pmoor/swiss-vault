@@ -31,6 +31,8 @@ import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 
+import static com.google.common.base.Preconditions.checkArgument;
+
 class AuthCookieFactory {
 
   public static final String INSECURE_COOKIE_NAME = "auth";
@@ -89,7 +91,7 @@ class AuthCookieFactory {
     }
 
     String[] parts = cookieValue.split(":", -1);
-    if (parts.length != 3 || parts[0].isEmpty()) {
+    if (parts.length != 3 || !isValidUserId(parts[0])) {
       return null;
     }
 
@@ -113,6 +115,7 @@ class AuthCookieFactory {
   }
 
   public String createTokenValue(UserId userId) {
+    checkArgument(isValidUserId(userId.asString()), "invalid user id for cookie value");
     Instant creationTime = clock.instant();
     byte[] signature = sign(userId, creationTime);
     return String.format("%s:%d:%s",
@@ -148,5 +151,27 @@ class AuthCookieFactory {
     } catch (GeneralSecurityException e) {
       throw new RuntimeException(e);
     }
+  }
+
+  private static boolean isValidUserId(String userId) {
+    if (userId == null || userId.isEmpty()) {
+      return false;
+    }
+    for (int i = 0; i < userId.length(); i++) {
+      char c = userId.charAt(i);
+      if (c == ':' || !isValidCookieOctet(c)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // RFC 10025 Section 4.1.1: cookie-octet = %x21 / %x23-2B / %x2D-3A / %x3C-5B / %x5D-7E
+  private static boolean isValidCookieOctet(char c) {
+    return c == 0x21
+        || (c >= 0x23 && c <= 0x2B)
+        || (c >= 0x2D && c <= 0x3A)
+        || (c >= 0x3C && c <= 0x5B)
+        || (c >= 0x5D && c <= 0x7E);
   }
 }
